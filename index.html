@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="交互式模拟随机几何图，研究固定大小连通分量的边界效应、计数分布与尺度变化。">
+  <title>随机几何图实验室</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="随机几何图实验室首页">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><b></b><b></b><b></b></span>
+        <span>随机几何图<span class="brand-lab">实验室</span></span>
+      </a>
+      <a class="method-link" href="#method">模型与公式</a>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">随机几何图的群集结构</h1>
+        <p>小簇更容易出现在边界还是内部？调整参数，用模拟观察。</p>
+      </div>
+      <div class="rule">
+        <span>欧氏距离连边</span>
+        <div class="formula">‖<var>x</var><sub>i</sub> − <var>x</var><sub>j</sub>‖ ≤ <var>r</var><sub>n</sub></div>
+      </div>
+    </section>
+
+    <aside id="local-run-help" class="card local-run-help" hidden>
+      <h2>通过本地网址运行模拟</h2>
+      <p>在 VS Code 里打开解压后的文件夹。安装 Microsoft 的 Live Preview 后，打开 <code>index.html</code>，点击编辑器右上角的预览按钮。</p>
+      <p>如果装了 Python，在此文件夹的终端运行 <code>py -3 -m http.server --bind 127.0.0.1 8000</code>，然后访问 <a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a>。</p>
+    </aside>
+
+    <div class="tabs" role="tablist" aria-label="实验类型">
+      <button type="button" role="tab" class="tab" id="tab-graph" aria-controls="panel-graph" aria-selected="true" data-mode="graph"><span class="tab-icon network" aria-hidden="true"></span>图形模拟</button>
+      <button type="button" role="tab" class="tab" id="tab-repeat" aria-controls="panel-repeat" aria-selected="false" tabindex="-1" data-mode="repeat"><span class="tab-icon bars" aria-hidden="true"></span>重复实验</button>
+      <button type="button" role="tab" class="tab" id="tab-scale" aria-controls="panel-scale" aria-selected="false" tabindex="-1" data-mode="scale"><span class="tab-icon trend" aria-hidden="true"></span>尺度对比</button>
+    </div>
+
+    <div class="workspace">
+      <aside class="settings card" aria-label="实验设置">
+        <div class="settings-title">
+          <h2>实验参数</h2>
+          <button id="defaults" type="button" class="text-button">恢复默认</button>
+        </div>
+        <form id="config">
+          <div class="field">
+            <label for="dimension">采样区域</label>
+            <div class="select-wrap"><select id="dimension">
+              <option value="3">三维单位球</option>
+              <option value="2">二维单位圆盘</option>
+            </select></div>
+          </div>
+
+          <fieldset class="field">
+            <legend>点数模型</legend>
+            <div class="segments">
+              <label><input type="radio" name="model" value="poisson" checked><span>泊松点数</span></label>
+              <label><input type="radio" name="model" value="fixed"><span>固定点数</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field" id="single-n">
+            <div class="field-line"><label for="n">样本规模 <var>n</var></label><span id="n-note">平均点数</span></div>
+            <input id="n" type="number" min="40" max="50000" step="1" value="1600" required>
+          </div>
+
+          <div class="field radius-field">
+            <div class="field-line"><label for="c-number">连接尺度 <var>c</var></label><input type="number" id="c-number" min="0.10" max="2.40" step="0.01" value="1.10" required></div>
+            <input id="c-range" type="range" min="0.10" max="2.40" step="0.01" value="1.10" aria-label="拖动调整连接尺度">
+            <div class="field-line radius-summary"><span id="radius-label">连接半径 <var>r</var><sub>n</sub></span><output id="radius"></output></div>
+          </div>
+
+          <fieldset class="field">
+            <legend>簇大小 <var>k</var></legend>
+            <div class="segments k-segments">
+              <label><input type="radio" name="k" value="1" checked><span>1</span></label>
+              <label><input type="radio" name="k" value="2"><span>2</span></label>
+              <label><input type="radio" name="k" value="3"><span>3</span></label>
+              <label><input type="radio" name="k" value="4"><span>4</span></label>
+              <label><input type="radio" name="k" value="5"><span>5</span></label>
+              <label><input type="radio" name="k" value="6"><span>6</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field" id="repeat-settings" hidden>
+            <label for="trials">重复次数</label>
+            <input id="trials" type="number" min="20" max="3000" step="1" value="400" required disabled>
+          </div>
+
+          <div id="scale-settings" hidden>
+            <div class="field">
+              <div class="field-line"><label for="n-start">最小 <var>n</var></label><label for="n-end">最大 <var>n</var></label></div>
+              <div class="two-inputs">
+                <input id="n-start" type="number" min="40" max="50000" step="1" value="240" required disabled>
+                <input id="n-end" type="number" min="40" max="50000" step="1" value="24000" required disabled>
+              </div>
+            </div>
+            <div class="field">
+              <label for="scale-trials">每档重复次数</label>
+              <input id="scale-trials" type="number" min="20" max="500" step="1" value="80" required disabled>
+            </div>
+          </div>
+
+          <div class="field seed-field">
+            <label for="seed">随机种子</label>
+            <div class="seed-input"><input id="seed" type="number" min="0" max="4294967295" step="1" value="20261202" required><button id="shuffle" type="button" class="secondary-button">换种子</button></div>
+          </div>
+
+          <button id="run" type="submit" class="primary-button">生成图形</button>
+          <div id="run-feedback" class="feedback" role="status" aria-live="polite"></div>
+          <progress id="progress" aria-label="模拟进度" hidden></progress>
+        </form>
+      </aside>
+
+      <div class="results">
+        <section id="panel-graph" role="tabpanel" aria-labelledby="tab-graph">
+          <div class="card figure-card">
+            <div class="figure-heading">
+              <div><h2>一次随机实现</h2><p id="graph-context">三维单位球 · 泊松点数</p></div>
+              <label class="toggle"><input id="show-edges" type="checkbox" checked><span>显示连边</span></label>
+            </div>
+            <div class="graph-frame">
+              <canvas id="graph-canvas" role="img" aria-label="随机几何图的点云与目标连通分量"></canvas>
+              <div class="plot-label" id="plot-label">三维正交投影</div>
+              <div class="plot-info" id="plot-info" hidden></div>
+              <button type="button" class="plot-button" id="reset-view" aria-label="复位三维视角">复位视角</button>
+            </div>
+            <div class="legend graph-legend">
+              <span><i class="dot ordinary"></i>其他顶点</span>
+              <span><i class="dot orange"></i>边界层 <var>k</var>-簇</span>
+              <span><i class="dot teal"></i>内部 <var>k</var>-簇</span>
+              <span class="graph-interaction" id="graph-interaction">拖动旋转 · 悬停查看分量</span>
+            </div>
+          </div>
+          <div class="metrics card" aria-label="本次模拟结果">
+            <div class="metric"><span>实际点数 <var>N</var></span><strong id="actual-n">—</strong></div>
+            <div class="metric"><span><var>k</var>-簇总数</span><strong id="cluster-count">—</strong></div>
+            <div class="metric"><span>边界层簇数</span><strong id="boundary-count" class="warm">—</strong></div>
+            <div class="metric"><span>内部簇数</span><strong id="interior-count" class="cool">—</strong></div>
+          </div>
+          <div class="result-copy"><p id="graph-summary" aria-live="polite"></p><p>只要一个簇中有点距边界不超过 <var>r</var><sub>n</sub>，就把这个簇计入边界层。三维图按球内真实距离计算。</p></div>
+        </section>
+
+        <section id="panel-repeat" role="tabpanel" aria-labelledby="tab-repeat" hidden>
+          <div class="card figure-card">
+            <div class="figure-heading">
+              <div><h2>连通分量计数的分布</h2><p id="repeat-context">以相同参数独立生成多张随机图。</p></div>
+              <button type="button" class="secondary-button" id="repeat-export" disabled>导出 CSV</button>
+            </div>
+            <div class="chart-tools">
+              <fieldset class="segments chart-switch"><legend class="sr-only">分布图类型</legend>
+                <label><input type="radio" name="distribution" value="counts" checked><span>计数分布</span></label>
+                <label><input type="radio" name="distribution" value="normal"><span>标准化分布</span></label>
+              </fieldset>
+            </div>
+            <div class="chart-frame"><canvas id="repeat-canvas" role="img" aria-label="模拟分量计数的经验分布与参考分布"></canvas></div>
+            <div class="legend chart-legend" id="repeat-legend"></div>
+          </div>
+          <div class="metrics card" aria-label="重复实验统计量">
+            <div class="metric"><span>经验均值</span><strong id="repeat-mean">—</strong></div>
+            <div class="metric"><span>样本方差</span><strong id="repeat-var">—</strong></div>
+            <div class="metric"><span>方差 / 均值</span><strong id="repeat-ratio">—</strong></div>
+            <div class="metric"><span>边界簇占比</span><strong id="repeat-share" class="warm">—</strong></div>
+          </div>
+          <div class="result-copy"><p id="repeat-summary" aria-live="polite"></p><p id="repeat-theory"></p></div>
+        </section>
+
+        <section id="panel-scale" role="tabpanel" aria-labelledby="tab-scale" hidden>
+          <div class="card figure-card">
+            <div class="figure-heading">
+              <div><h2>边界与内部的期望贡献</h2><p id="scale-context">固定连接尺度 <var>c</var>，随 <var>n</var> 调整半径。</p></div>
+              <button type="button" class="secondary-button" id="scale-export" disabled>导出 CSV</button>
+            </div>
+            <div class="chart-tools"><label class="toggle"><input id="scale-log" type="checkbox"><span>纵轴取对数</span></label></div>
+            <div class="chart-frame"><canvas id="scale-canvas" role="img" aria-label="随样本规模变化的内部与边界层分量数"></canvas></div>
+            <div class="legend chart-legend" id="scale-legend"></div>
+          </div>
+          <div class="result-copy"><p id="scale-summary" aria-live="polite"></p><p id="scale-note"></p></div>
+          <div class="card table-card" id="scale-table-card" hidden>
+            <h2>各档样本规模的统计量</h2>
+            <div class="table-scroll"><table>
+              <thead><tr><th scope="col"><var>n</var></th><th scope="col"><var>r</var><sub>n</sub></th><th scope="col">边界均值</th><th scope="col">内部均值</th><th scope="col">均值标准误</th><th scope="col">理论总均值</th></tr></thead>
+              <tbody id="scale-table"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section id="method" class="method-section">
+      <h2>模型与公式</h2>
+      <div class="method-grid">
+        <article class="card method-card">
+          <h3>怎样定义一个 <var>k</var>-簇</h3>
+          <p>在单位圆盘或单位球内均匀采样。泊松模型先抽取 <var>N</var> ∼ Pois(<var>n</var>)，固定点数模型取 <var>N</var> = <var>n</var>。两点距离不超过 <var>r</var><sub>n</sub> 就连边。恰有 <var>k</var> 个顶点的整个连通分量计为一个 <var>k</var>-簇，<var>k</var> = 1 就是孤立点。</p>
+        </article>
+        <article class="card method-card">
+          <h3>什么时候看边界主导</h3>
+          <p>靠近边界的连接球有一部分落在采样区域外，周围更容易没有其他点。在单位圆盘或单位球内均匀采样时，<var>c</var> = <var>n</var><var>r</var><sub>n</sub><sup><var>d</var></sup> / log <var>n</var>。沿固定 <var>c</var> 的尺度序列，论文式（3.1）的窗口是 2/<var>d</var> &lt; <var>c</var> &lt; 2 − 2/<var>d</var>。二维窗口为空，仍可观察有限样本的边界效应。</p>
+        </article>
+        <article class="card method-card calculation">
+          <h3>孤立点期望怎样计算</h3>
+          <p>令 <var>p</var>(<var>x</var>) 为连接球落在采样区域内的体积除以采样区域的体积。给定一个位于 <var>x</var> 的点，周围没有其他点的概率在泊松模型下为 exp(−<var>n</var><var>p</var>(<var>x</var>))，在固定点数模型下为 (1 − <var>p</var>(<var>x</var>))<sup><var>n</var>−1</sup>。将该概率在采样区域上取均值并乘以 <var>n</var>。网站用径向积分分别计算边界层和内部期望。</p>
+          <p>三维、泊松输入且 2/3 &lt; <var>c</var> &lt; 4/3 时，尺度图还可对照定理 3.2 的孤立点渐近主项 4<var>r</var><sub>n</sub><sup>−2</sup> exp(−<var>n</var><var>r</var><sub>n</sub><sup>3</sup>/2)。</p>
+        </article>
+      </div>
+      <p class="source-note">理论对照采用论文第 3–5 章中关于期望、方差和分布逼近的结果。</p>
+    </section>
+  </main>
+  <script>
+    if (location.protocol === 'file:') {
+      document.body.classList.add('local-file');
+      document.getElementById('local-run-help').hidden = false;
+    }
+  </script>
+  <noscript><p class="container">请启用 JavaScript 运行模拟。</p></noscript>
+</body>
+</html>
